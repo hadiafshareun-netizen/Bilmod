@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="مدیریت بیلیارد" android:icon="@android:drawable/ic_menu_manage" android:supportsRtl="true" android:allowBackup="false">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:usesCleartextTraffic="false" android:label="مدیریت بیلیارد" android:icon="@android:drawable/ic_menu_manage" android:supportsRtl="true" android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>
