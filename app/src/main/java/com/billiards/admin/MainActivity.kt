@@ -1,19 +1,46 @@
 package com.billiards.admin
 
 import android.app.Activity
-import android.net.Uri
+import android.app.KeyguardManager
+import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import android.webkit.*
+import android.widget.FrameLayout
+import android.widget.ProgressBar
+import android.widget.Toast
 
 private const val HOST = "mute-water-1601bil-server.www-adsl-1395.workers.dev"
+private const val URL = "https://$HOST/admin"
+private const val LOCK = 7
 
 class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private var unlocked = false
+    private var asking = false
+    private var failed = false
+    private var leftAt = 0L
+    private var backAt = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val web = WebView(this)
+        // جلوگیری از اسکرین‌شات و دیده‌شدن در برنامه‌های اخیر
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        web = WebView(this)
+        web.setBackgroundColor(0xFF0A0F2C.toInt())
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
-        web.webChromeClient = WebChromeClient()
+        web.settings.allowFileAccess = false
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, p: Int) {
+                bar.progress = p
+                bar.visibility = if (p < 100) View.VISIBLE else View.GONE
+            }
+        }
         web.webViewClient = object : WebViewClient() {
             // فقط آدرس سرور خودمان باز می‌شود
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
@@ -21,12 +48,66 @@ class MainActivity : Activity() {
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (!request.isForMainFrame) return
+                failed = true
                 val page = "<body dir=rtl style='background:#0a0f2c;color:#fff;text-align:center;padding:40px;font-family:sans-serif'>" +
-                    "<p>اتصال برقرار نشد. اینترنت و VPN را بررسی کنید.</p><a style='color:#5ec3ff' href='https://$HOST/admin'>تلاش دوباره</a></body>"
+                    "<p>اتصال برقرار نشد. اینترنت و VPN را بررسی کنید.</p><a style='color:#5ec3ff' href='$URL'>تلاش دوباره</a></body>"
                 view.loadDataWithBaseURL(null, page, "text/html", "utf-8", null)
             }
+
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                if (url.startsWith(URL)) failed = false
+            }
         }
-        web.loadUrl(Uri.parse("https://$HOST/admin").toString())
-        setContentView(web)
+        val root = FrameLayout(this)
+        root.addView(web)
+        root.addView(bar, FrameLayout.LayoutParams(-1, 12, Gravity.TOP))
+        setContentView(root)
+        web.loadUrl(URL)
+    }
+
+    // قفل گوشی (اثر انگشت یا رمز) هنگام ورود و بعد از یک دقیقه دوری
+    private fun lock() {
+        val km = getSystemService(KeyguardManager::class.java)
+        val intent: Intent? = if (km.isDeviceSecure) km.createConfirmDeviceCredentialIntent("مدیریت بیلیارد", "هویت خود را تأیید کنید") else null
+        if (intent == null) { open(); return }
+        unlocked = false
+        asking = true
+        web.visibility = View.INVISIBLE
+        startActivityForResult(intent, LOCK)
+    }
+
+    private fun open() {
+        unlocked = true
+        web.visibility = View.VISIBLE
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != LOCK) return
+        asking = false
+        if (resultCode == RESULT_OK) open() else finish()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (asking) return
+        if (!unlocked || (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 60_000)) lock()
+        else if (failed) web.loadUrl(URL)
+        // تازه‌سازی خودکار آمار بعد از برگشتن
+        else web.evaluateJavascript("if(typeof load==='function'&&!app.hidden)load()", null)
+        leftAt = 0
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!asking) leftAt = SystemClock.elapsedRealtime()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - backAt < 2000) finish()
+        else Toast.makeText(this, "برای خروج دوباره بزنید", Toast.LENGTH_SHORT).show()
+        backAt = now
     }
 }
