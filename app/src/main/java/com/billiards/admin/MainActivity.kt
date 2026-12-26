@@ -9,7 +9,10 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.webkit.*
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.ProgressBar
 import android.widget.Toast
 
@@ -61,7 +64,27 @@ class MainActivity : Activity() {
         val root = FrameLayout(this)
         root.addView(web)
         root.addView(bar, FrameLayout.LayoutParams(-1, 12, Gravity.TOP))
-        setContentView(root)
+        // نوار بالای برنامه: نسخه و تازه‌سازی کامل پنل
+        val title = TextView(this)
+        title.text = "🎱 مدیریت ${packageManager.getPackageInfo(packageName, 0).versionName}"
+        title.textSize = 16f
+        title.setTextColor(-1)
+        title.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        val refresh = Button(this)
+        refresh.text = "⟳ تازه‌سازی"
+        refresh.setOnClickListener { web.clearCache(true); web.loadUrl(URL) }
+        val top = LinearLayout(this)
+        top.gravity = Gravity.CENTER_VERTICAL
+        top.setPadding(32, 8, 24, 8)
+        top.setBackgroundColor(0xFF3D2A9A.toInt())
+        top.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(refresh)
+        val page = LinearLayout(this)
+        page.orientation = LinearLayout.VERTICAL
+        page.addView(top)
+        page.addView(root, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(page)
+        web.clearCache(true)
         web.loadUrl(URL)
     }
 

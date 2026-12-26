@@ -9,8 +9,8 @@ android {
         applicationId = "com.billiards.admin"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "2.3.0"
+        versionCode = 6
+        versionName = "2.4.0"
     }
     signingConfigs {
         getByName("debug") {
