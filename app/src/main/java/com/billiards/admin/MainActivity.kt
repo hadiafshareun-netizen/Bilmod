@@ -105,6 +105,12 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        // اول پنجره‌ی باز بسته می‌شود، بعد برگشت به داشبورد، بعد خروج
+        val js = "(function(){if(typeof tab!=='function'||app.hidden)return 0;if(!sh.hidden){sn.click();return 1}if(s0.hidden){tab(0);return 1}return 0})()"
+        web.evaluateJavascript(js) { if (it != "1") askExit() }
+    }
+
+    private fun askExit() {
         val now = SystemClock.elapsedRealtime()
         if (now - backAt < 2000) finish()
         else Toast.makeText(this, "برای خروج دوباره بزنید", Toast.LENGTH_SHORT).show()
