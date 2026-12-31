@@ -3,6 +3,8 @@ package com.billiards.admin
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.Gravity
@@ -27,6 +29,16 @@ class MainActivity : Activity() {
     private var failed = false
     private var leftAt = 0L
     private var backAt = 0L
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(n: Network) {
+            runOnUiThread { if (failed) web.loadUrl(URL) }
+        }
+    }
+
+    override fun onDestroy() {
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
+        super.onDestroy()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,26 +76,50 @@ class MainActivity : Activity() {
         val root = FrameLayout(this)
         root.addView(web)
         root.addView(bar, FrameLayout.LayoutParams(-1, 12, Gravity.TOP))
-        // نوار بالای برنامه: نسخه و تازه‌سازی کامل پنل
+        // نوار بالای برنامه: نسخه و دکمه‌های سریع
         val title = TextView(this)
-        title.text = "🎱 مدیریت ${packageManager.getPackageInfo(packageName, 0).versionName}"
-        title.textSize = 16f
+        title.text = "🎱 ${packageManager.getPackageInfo(packageName, 0).versionName}"
+        title.textSize = 15f
         title.setTextColor(-1)
         title.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        val refresh = Button(this)
-        refresh.text = "⟳ تازه‌سازی"
-        refresh.setOnClickListener { web.clearCache(true); web.loadUrl(URL) }
+        val prefs = getSharedPreferences("a", MODE_PRIVATE)
+        web.settings.textZoom = prefs.getInt("zoom", 100)
+        fun zoom(step: Int) {
+            val z = (web.settings.textZoom + step).coerceIn(80, 160)
+            web.settings.textZoom = z
+            prefs.edit().putInt("zoom", z).apply()
+            Toast.makeText(this, "اندازه‌ی نوشته: $z٪", Toast.LENGTH_SHORT).show()
+        }
         val top = LinearLayout(this)
         top.gravity = Gravity.CENTER_VERTICAL
-        top.setPadding(32, 8, 24, 8)
+        top.setPadding(24, 8, 12, 8)
         top.setBackgroundColor(0xFF3D2A9A.toInt())
         top.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(refresh)
+        fun action(label: String, name: String, run: () -> Unit) {
+            val b = Button(this, null, android.R.attr.borderlessButtonStyle)
+            b.text = label
+            b.textSize = 18f
+            b.setTextColor(-1)
+            b.minWidth = 0
+            b.minimumWidth = 0
+            b.contentDescription = name
+            b.setPadding(0, 0, 0, 0)
+            b.setOnClickListener { run() }
+            val d = resources.displayMetrics.density
+            top.addView(b, LinearLayout.LayoutParams((46 * d).toInt(), (48 * d).toInt()))
+        }
+        action("🔎", "جستجوی بازیکن") { web.evaluateJavascript("if(typeof tab==='function'&&!app.hidden){tab(1);q.focus()}", null) }
+        action("A−", "نوشته‌ی کوچک‌تر") { zoom(-10) }
+        action("A+", "نوشته‌ی بزرگ‌تر") { zoom(10) }
+        action("🔒", "قفل") { lock() }
+        action("⟳", "تازه‌سازی") { web.clearCache(true); web.loadUrl(URL) }
         val page = LinearLayout(this)
         page.orientation = LinearLayout.VERTICAL
         page.addView(top)
         page.addView(root, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(page)
+        // وقتی اینترنت برگشت، صفحه‌ی خطا خودش دوباره باز می‌شود
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
         web.clearCache(true)
         web.loadUrl(URL)
     }
